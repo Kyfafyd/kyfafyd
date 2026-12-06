@@ -1,11 +1,11 @@
-# 877 stars across 19 repositories
+# 879 stars across 19 repositories
 
 Public repositories @Kyfafyd owns, organization repositories @Kyfafyd has committed to, and other repositories @Kyfafyd has added at least 100 lines of code to.
 
 | Repository | Stars | Forks |
 | --- | ---: | ---: |
-| [med-air/Endo-FM](https://github.com/med-air/Endo-FM) | 236 | 30 |
-| [openmedlab/Endo-FM](https://github.com/openmedlab/Endo-FM) | 220 | 7 |
+| [med-air/Endo-FM](https://github.com/med-air/Endo-FM) | 237 | 30 |
+| [openmedlab/Endo-FM](https://github.com/openmedlab/Endo-FM) | 221 | 7 |
 | [HKU-MedAI/EndoGS](https://github.com/HKU-MedAI/EndoGS) | 151 | 7 |
 | [med-air/Contrastive-COVIDNet](https://github.com/med-air/Contrastive-COVIDNet) | 53 | 15 |
 | [Holistic-Motion2D/Tender](https://github.com/Holistic-Motion2D/Tender) | 51 | 0 |
