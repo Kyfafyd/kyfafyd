@@ -225,11 +225,14 @@ THEMES = {
     "site": {"text": "#494e52", "muted": "#7a8288", "grid": "#e1e4e7", "stars": "#dda033", "citations": "#52adc8"},
 }
 FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif"
+# kyfafyd.wang's body font stack, so the inlined chart reads as part of the page.
+SITE_FONT = "-apple-system, '.SFNSText-Regular', 'San Francisco', Roboto, 'Segoe UI', 'Helvetica Neue', 'Lucida Grande', Arial, sans-serif"
 LAYOUTS = {
     "readme": {"width": 640, "height": 244, "left": 0, "right": 628, "top": 80, "bottom": 214},
     # On the website the chart sits in running text like a figure, so the totals label the line ends instead of
-    # heading the chart, and the value axis moves into a left margin.
-    "site": {"width": 760, "height": 300, "left": 48, "right": 628, "top": 12, "bottom": 266},
+    # heading the chart, and the value axis moves into a left margin. It is drawn at the 980px width of the
+    # publications column so its text renders at the page's own sizes on desktop.
+    "site": {"width": 980, "height": 384, "left": 60, "right": 834, "top": 16, "bottom": 344},
 }
 END_LABELS = {"stars": "GitHub stars", "citations": "citations"}
 
@@ -332,14 +335,14 @@ def render(theme, repos, history, cited, today):
     for value in range(step, int(ceiling), step):
         grid.append(f'<line x1="{left}" x2="{right}" y1="{y(value):.1f}" y2="{y(value):.1f}" stroke="{colors["grid"]}" stroke-dasharray="2 4"/>')
         if site:
-            grid.append(f'<text x="{left - 8}" y="{y(value) + 4:.1f}" class="muted small" text-anchor="end">{value:,}</text>')
+            grid.append(f'<text x="{left - 10}" y="{y(value) + 5:.1f}" class="muted small" text-anchor="end">{value:,}</text>')
         else:
             grid.append(f'<text x="{left}" y="{y(value) - 5:.1f}" class="muted small">{value:,}</text>')
     grid.append(f'<line x1="{left}" x2="{right}" y1="{bottom}" y2="{bottom}" stroke="{colors["grid"]}"/>')
     for year in range(start.year + (start.timetuple().tm_yday > 1), today.year + 1):
         tick = x(date(year, 1, 1))
         anchor = "start" if tick < left + 14 else "end" if tick > right - 14 else "middle"
-        grid.append(f'<text x="{tick:.1f}" y="{bottom + 20}" class="muted small" text-anchor="{anchor}">{year}</text>')
+        grid.append(f'<text x="{tick:.1f}" y="{bottom + (26 if site else 20)}" class="muted small" text-anchor="{anchor}">{year}</text>')
 
     lines, labels, ends = [], [], {}
     for index, (name, points) in enumerate(series.items()):
@@ -360,7 +363,7 @@ def render(theme, repos, history, cited, today):
                 if day in values:
                     mark_x, mark_y = x(day), y(values[day])
                     lines.append(f'<circle cx="{mark_x:.1f}" cy="{mark_y:.1f}" r="3.5" fill="#fff" stroke="{color}" stroke-width="2"/>')
-                    labels.append(f'<text x="{mark_x - 7:.1f}" y="{mark_y - 8:.1f}" class="muted small" text-anchor="end">{round(values[day]):,}</text>')
+                    labels.append(f'<text x="{mark_x - 8:.1f}" y="{mark_y - 10:.1f}" class="muted small" text-anchor="end">{round(values[day]):,}</text>')
             lines.append(f'<circle cx="{end_x:.1f}" cy="{end_y:.1f}" r="7" fill="{color}" fill-opacity="0.2"/>'
                          f'<circle cx="{end_x:.1f}" cy="{end_y:.1f}" r="3.5" fill="{color}"/>')
             continue
@@ -374,13 +377,13 @@ def render(theme, repos, history, cited, today):
 
     if site:
         for name, (end_x, end_y) in ends.items():
-            labels.append(f'<text x="{right + 10}" y="{end_y + 5:.1f}" class="label"><tspan class="value">{totals[name]:,}</tspan>'
+            labels.append(f'<text x="{right + 12}" y="{end_y + 6:.1f}" class="label"><tspan class="value">{totals[name]:,}</tspan>'
                           f'<tspan class="muted" dx="5">{END_LABELS[name]}</tspan></text>')
-        style = f""".impact text {{ font-family: {FONT}; fill: {colors["text"]}; font-variant-numeric: tabular-nums; }}
+        style = f""".impact text {{ font-family: {SITE_FONT}; fill: {colors["text"]}; font-variant-numeric: tabular-nums; }}
 .impact .muted {{ fill: {colors["muted"]}; }}
-.impact .label {{ font-size: 14px; }}
+.impact .label {{ font-size: 18px; }}
 .impact .value {{ font-weight: 600; }}
-.impact .small {{ font-size: 12px; }}"""
+.impact .small {{ font-size: 15px; }}"""
     else:
         style = f""".impact text {{ font-family: {FONT}; fill: {colors["text"]}; font-variant-numeric: tabular-nums; }}
 .impact .muted {{ fill: {colors["muted"]}; }}
