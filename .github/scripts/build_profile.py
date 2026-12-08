@@ -229,7 +229,7 @@ LAYOUTS = {
     "readme": {"width": 640, "height": 244, "left": 0, "right": 628, "top": 80, "bottom": 214},
     # On the website the chart sits in running text like a figure, so the totals label the line ends instead of
     # heading the chart, and the value axis moves into a left margin.
-    "site": {"width": 760, "height": 228, "left": 48, "right": 628, "top": 12, "bottom": 194},
+    "site": {"width": 760, "height": 300, "left": 48, "right": 628, "top": 12, "bottom": 266},
 }
 END_LABELS = {"stars": "GitHub stars", "citations": "citations"}
 
@@ -349,10 +349,18 @@ def render(theme, repos, history, cited, today):
         if site:
             start_x = segments[0][0][0]
             lines.append(f'<linearGradient id="impact-fill" x1="0" y1="0" x2="0" y2="1">'
-                         f'<stop offset="0" stop-color="{color}" stop-opacity="0.22"/>'
+                         f'<stop offset="0" stop-color="{color}" stop-opacity="0.3"/>'
                          f'<stop offset="1" stop-color="{color}" stop-opacity="0"/></linearGradient>')
             lines.append(f'<path d="{path(segments)} L{end_x:.1f},{bottom} L{start_x:.1f},{bottom} Z" fill="url(#impact-fill)"/>')
             lines.append(f'<path d="{path(segments)}" fill="none" stroke="{color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>')
+            # Each year's closing total, so the climb reads year by year the way Scholar's chart does.
+            values = dict(points)
+            for year in range(start.year + 1, today.year + 1):
+                day = date(year, 1, 1)
+                if day in values:
+                    mark_x, mark_y = x(day), y(values[day])
+                    lines.append(f'<circle cx="{mark_x:.1f}" cy="{mark_y:.1f}" r="3.5" fill="#fff" stroke="{color}" stroke-width="2"/>')
+                    labels.append(f'<text x="{mark_x - 7:.1f}" y="{mark_y - 8:.1f}" class="muted small" text-anchor="end">{round(values[day]):,}</text>')
             lines.append(f'<circle cx="{end_x:.1f}" cy="{end_y:.1f}" r="7" fill="{color}" fill-opacity="0.2"/>'
                          f'<circle cx="{end_x:.1f}" cy="{end_y:.1f}" r="3.5" fill="{color}"/>')
             continue
