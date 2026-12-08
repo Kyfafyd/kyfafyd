@@ -229,7 +229,7 @@ LAYOUTS = {
     "readme": {"width": 640, "height": 244, "left": 0, "right": 628, "top": 80, "bottom": 214},
     # On the website the chart sits in running text like a figure, so the totals label the line ends instead of
     # heading the chart, and the value axis moves into a left margin.
-    "site": {"width": 760, "height": 228, "left": 40, "right": 628, "top": 12, "bottom": 194},
+    "site": {"width": 760, "height": 228, "left": 48, "right": 628, "top": 12, "bottom": 194},
 }
 END_LABELS = {"stars": "GitHub stars", "citations": "citations"}
 
@@ -304,7 +304,13 @@ def render(theme, repos, history, cited, today):
     else:
         first_star = min(day for days in history.values() for day in days)
         start = min(date.fromisoformat(first_star), first_citation).replace(day=1)
-    times = [start + timedelta(days=offset) for offset in range(0, (today - start).days, 7)] + [today]
+    if site:
+        # Monthly samples keep a year with few dated citations from drawing as a staircase at this width.
+        months = (today.year - start.year) * 12 + today.month - start.month
+        times = [date(start.year + month // 12, month % 12 + 1, 1) for month in range(months + 1)]
+        times += [today] if times[-1] < today else []
+    else:
+        times = [start + timedelta(days=offset) for offset in range(0, (today - start).days, 7)] + [today]
     series = {"citations": citation_points(cited, times, today)}
     totals = {"citations": cited["total"]}
     if not site:
@@ -313,7 +319,7 @@ def render(theme, repos, history, cited, today):
     captions = {"stars": f"across {len(repos)} repositories", "citations": "on Google Scholar"}
     span = (today - start).days or 1
     peak = max(points[-1][1] for points in series.values())
-    step = nice_step(peak)
+    step = nice_step(peak, lines=5 if site else 4)
     ceiling = peak * 1.1
 
     def x(day):
@@ -340,10 +346,17 @@ def render(theme, repos, history, cited, today):
         color = colors[name]
         segments = curve([(x(day), y(value)) for day, value in points])
         end_x, end_y = ends[name] = segments[-1][-1]
-        lines.append(f'<path d="{path(segments)}" fill="none" stroke="{color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>')
         if site:
-            lines.append(f'<circle cx="{end_x:.1f}" cy="{end_y:.1f}" r="3" fill="{color}"/>')
+            start_x = segments[0][0][0]
+            lines.append(f'<linearGradient id="impact-fill" x1="0" y1="0" x2="0" y2="1">'
+                         f'<stop offset="0" stop-color="{color}" stop-opacity="0.22"/>'
+                         f'<stop offset="1" stop-color="{color}" stop-opacity="0"/></linearGradient>')
+            lines.append(f'<path d="{path(segments)} L{end_x:.1f},{bottom} L{start_x:.1f},{bottom} Z" fill="url(#impact-fill)"/>')
+            lines.append(f'<path d="{path(segments)}" fill="none" stroke="{color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>')
+            lines.append(f'<circle cx="{end_x:.1f}" cy="{end_y:.1f}" r="7" fill="{color}" fill-opacity="0.2"/>'
+                         f'<circle cx="{end_x:.1f}" cy="{end_y:.1f}" r="3.5" fill="{color}"/>')
             continue
+        lines.append(f'<path d="{path(segments)}" fill="none" stroke="{color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>')
         lines.append(f'<circle cx="{end_x:.1f}" cy="{end_y:.1f}" r="7" fill="{color}" fill-opacity="0.25"/>'
                      f'<circle cx="{end_x:.1f}" cy="{end_y:.1f}" r="3.5" fill="{color}"/>')
         offset = index * 220
