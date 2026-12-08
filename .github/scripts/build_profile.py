@@ -3,7 +3,7 @@
 Stars are counted on public repos the user owns, organization repos they have committed to, and other
 people's repos they have added substantial code to. Writes into profile/:
   dashboard-light.svg, dashboard-dark.svg  total stars and citations over time, shown in README.md
-  dashboard-site.svg                       the same chart for kyfafyd.wang, with the data for its hover readout
+  dashboard-site.svg                       citations alone for kyfafyd.wang, with the data for its hover readout
   stars.md                                 the per-repo breakdown the dashboard links to
   star-history.json                        one date per current star, carried between runs
   citations.json                           Scholar's citation counts and OpenAlex's citing dates from the last good fetch
@@ -297,11 +297,19 @@ def render(theme, repos, history, cited, today):
     site = theme == "site"
     layout = LAYOUTS["site" if site else "readme"]
     left, right, top, bottom = layout["left"], layout["right"], layout["top"], layout["bottom"]
-    first_star = min(day for days in history.values() for day in days)
-    start = min(date.fromisoformat(first_star), date(int(min(cited["per_year"])), 1, 1)).replace(day=1)
+    first_citation = date(int(min(cited["per_year"])), 1, 1)
+    if site:
+        # The website charts citations alone, so it starts when they do.
+        start = first_citation
+    else:
+        first_star = min(day for days in history.values() for day in days)
+        start = min(date.fromisoformat(first_star), first_citation).replace(day=1)
     times = [start + timedelta(days=offset) for offset in range(0, (today - start).days, 7)] + [today]
-    series = {"stars": star_points(history, times), "citations": citation_points(cited, times, today)}
-    totals = {"stars": series["stars"][-1][1], "citations": cited["total"]}
+    series = {"citations": citation_points(cited, times, today)}
+    totals = {"citations": cited["total"]}
+    if not site:
+        series = {"stars": star_points(history, times), **series}
+        totals["stars"] = series["stars"][-1][1]
     captions = {"stars": f"across {len(repos)} repositories", "citations": "on Google Scholar"}
     span = (today - start).days or 1
     peak = max(points[-1][1] for points in series.values())
@@ -322,7 +330,7 @@ def render(theme, repos, history, cited, today):
         else:
             grid.append(f'<text x="{left}" y="{y(value) - 5:.1f}" class="muted small">{value:,}</text>')
     grid.append(f'<line x1="{left}" x2="{right}" y1="{bottom}" y2="{bottom}" stroke="{colors["grid"]}"/>')
-    for year in range(start.year + 1, today.year + 1):
+    for year in range(start.year + (start.timetuple().tm_yday > 1), today.year + 1):
         tick = x(date(year, 1, 1))
         anchor = "start" if tick < left + 14 else "end" if tick > right - 14 else "middle"
         grid.append(f'<text x="{tick:.1f}" y="{bottom + 20}" class="muted small" text-anchor="{anchor}">{year}</text>')
@@ -344,13 +352,8 @@ def render(theme, repos, history, cited, today):
         labels.append(f'<text x="{offset + 14}" y="51" class="muted body">{captions[name]}</text>')
 
     if site:
-        (upper_y, upper), (lower_y, lower) = sorted((end[1] + 5, name) for name, end in ends.items())
-        # Lines that finish close together would stack their labels on top of each other, so keep them 18px apart.
-        squeeze = 18 - (lower_y - upper_y)
-        if squeeze > 0:
-            upper_y, lower_y = upper_y - squeeze / 2, lower_y + squeeze / 2
-        for name, label_y in ((upper, upper_y), (lower, lower_y)):
-            labels.append(f'<text x="{right + 10}" y="{label_y:.1f}" class="label"><tspan class="value">{totals[name]:,}</tspan>'
+        for name, (end_x, end_y) in ends.items():
+            labels.append(f'<text x="{right + 10}" y="{end_y + 5:.1f}" class="label"><tspan class="value">{totals[name]:,}</tspan>'
                           f'<tspan class="muted" dx="5">{END_LABELS[name]}</tspan></text>')
         style = f""".impact text {{ font-family: {FONT}; fill: {colors["text"]}; font-variant-numeric: tabular-nums; }}
 .impact .muted {{ fill: {colors["muted"]}; }}
@@ -367,23 +370,25 @@ def render(theme, repos, history, cited, today):
 
     metadata = ""
     if site:
-        cites = dict(series["citations"])
         hover = {
             "top": top,
             "bottom": bottom,
             "series": [{"name": END_LABELS[name], "color": colors[name]} for name in series],
-            # Each point: date, x, [stars, citations], [y of stars, y of citations]; citations are null before they start.
-            "points": [[day.isoformat(), round(x(day), 1),
-                        [stars, round(cites[day]) if day in cites else None],
-                        [round(y(stars), 1), round(y(cites[day]), 1) if day in cites else None]]
-                       for day, stars in series["stars"]],
+            # Each point: date, x, [citations], [y of citations].
+            "points": [[day.isoformat(), round(x(day), 1), [round(value)], [round(y(value), 1)]]
+                       for day, value in series["citations"]],
         }
         metadata = f'<metadata id="impact-series">{json.dumps(hover, separators=(",", ":"))}</metadata>\n'
+
+    if site:
+        title = f'{totals["citations"]:,} Google Scholar citations'
+    else:
+        title = f'{totals["stars"]:,} GitHub stars and {totals["citations"]:,} citations'
 
     # Selectors are scoped to the chart so the styles stay put when the website inlines this SVG.
     width, height = layout["width"], layout["height"]
     return f"""<svg xmlns="http://www.w3.org/2000/svg" class="impact" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img">
-<title>{totals["stars"]:,} GitHub stars and {totals["citations"]:,} citations over time</title>
+<title>{title} over time</title>
 {metadata}<style>
 {style}
 </style>
